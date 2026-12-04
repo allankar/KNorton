@@ -45,3 +45,39 @@ sudo dnf install cmake extra-cmake-modules gcc-c++ rpm-build \
     qt6-qtbase-devel \
     kf6-kcoreaddons-devel kf6-ki18n-devel kf6-kxmlgui-devel \
     kf6-kconfigwidgets-devel kf6-kio-devel kf6-kiconthemes-devel
+```
+
+### Option 1: Build and Install as an RPM Package (Recommended on Fedora)
+
+```bash
+git clone https://github.com/allankar/KNorton.git
+cd KNorton
+mkdir build && cd build
+cmake ..
+make -j$(nproc)
+cpack -G RPM
+sudo dnf install ./knorton-*.rpm
+```
+
+### Option 2: Standard CMake Install (Other Distributions)
+
+```bash
+git clone https://github.com/allankar/KNorton.git
+cd KNorton
+mkdir build && cd build
+cmake -DCMAKE_INSTALL_PREFIX=/usr ..
+make -j$(nproc)
+sudo make install
+```
+
+## Contributing
+
+Contributions, bug reports, and feature requests are welcome! Feel free to open an [issue](https://github.com/allankar/KNorton/issues) or submit a pull request.
+
+## Credits
+
+Built in **Google AI Studio** with the assistance of **Gemini 4 Neon**.
+
+## License
+
+This project is licensed under the **GNU General Public License v3.0** — see the [LICENSE](LICENSE) file for details
