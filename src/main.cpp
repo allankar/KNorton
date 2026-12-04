@@ -15,12 +15,13 @@ int main(int argc, char *argv[])
     KAboutData aboutData(
         QStringLiteral("knorton"),
         i18n("KNorton"),
-        QStringLiteral("0.1.0"),
+        QStringLiteral("0.1.3"),
         i18n("En klassisk dual-pane filhåndtering til KDE Plasma"),
         KAboutLicense::GPL_V3,
         i18n("(c) 2026")
     );
     aboutData.setDesktopFileName(QStringLiteral("org.kde.knorton"));
+    aboutData.setBugAddress("https://github.com/allankar/KNorton/issues");
 
     KAboutData::setApplicationData(aboutData);
     QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("system-file-manager")));
