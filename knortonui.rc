@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE gui SYSTEM "kpartgui.dtd">
-<gui name="knorton" version="1">
+<gui name="knorton" version="2">
     <MenuBar>
         <Menu name="file">
             <Action name="nc_view"/>
@@ -10,6 +10,9 @@
             <Action name="nc_move"/>
             <Action name="nc_mkdir"/>
             <Action name="nc_delete"/>
+        </Menu>
+        <Menu name="view">
+            <Action name="show_hidden_files"/>
         </Menu>
         <Menu name="go">
             <text>&amp;Gå til</text>

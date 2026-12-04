@@ -78,6 +78,9 @@ public:
     bool isActive() const;
     void focusView();
 
+    void setShowHiddenFiles(bool show);
+    bool showHiddenFiles() const;
+
 Q_SIGNALS:
     void activated(FilePane *pane);
     void urlChanged(const QUrl &url);

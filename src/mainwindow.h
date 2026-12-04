@@ -38,6 +38,7 @@ private Q_SLOTS:
     void actionDeletePermanent();
     void actionConnectServer();
     void actionDisconnectServer();
+    void actionToggleHiddenFiles(bool checked);
 
 private:
     void setupActions();
@@ -55,6 +56,7 @@ private:
     FilePane *m_activePane = nullptr;
 
     QAction *m_disconnectAction = nullptr;
+    QAction *m_showHiddenAction = nullptr;
     QLabel *m_commandPrompt = nullptr;
     QLineEdit *m_commandLine = nullptr;
     QStringList m_commandHistory;

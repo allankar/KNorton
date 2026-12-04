@@ -18,6 +18,7 @@
 #include <QPushButton>
 #include <QSplitter>
 #include <QVBoxLayout>
+#include <QSignalBlocker>
 
 #include <KActionCollection>
 #include <KFilePlacesModel>
@@ -221,6 +222,16 @@ void MainWindow::setupActions()
     m_disconnectAction = ac->addAction(QStringLiteral("disconnect_server"), this, &MainWindow::actionDisconnectServer);
     m_disconnectAction->setText(i18n("Afbryd forbindelse"));
     m_disconnectAction->setIcon(QIcon::fromTheme(QStringLiteral("network-disconnect")));
+
+    m_showHiddenAction = ac->addAction(QStringLiteral("show_hidden_files"), this, &MainWindow::actionToggleHiddenFiles);
+    m_showHiddenAction->setText(i18n("Vis skjulte filer"));
+    m_showHiddenAction->setIcon(QIcon::fromTheme(QStringLiteral("view-hidden")));
+    m_showHiddenAction->setCheckable(true);
+    m_showHiddenAction->setChecked(false);
+    ac->setDefaultShortcuts(m_showHiddenAction, {
+        QKeySequence(Qt::CTRL | Qt::Key_H),
+                            QKeySequence(Qt::ALT | Qt::Key_Period)
+    });
 }
 
 QWidget *MainWindow::createCommandBar()
@@ -332,6 +343,11 @@ void MainWindow::setActivePane(FilePane *pane)
     m_rightPane->setActive(pane == m_rightPane);
     updateCommandPrompt();
     updateNetworkActions();
+
+    if (m_showHiddenAction && m_activePane) {
+        const QSignalBlocker blocker(m_showHiddenAction);
+        m_showHiddenAction->setChecked(m_activePane->showHiddenFiles());
+    }
 }
 
 void MainWindow::switchPane()
@@ -588,3 +604,11 @@ void MainWindow::actionDisconnectServer()
         activePane()->focusView();
     }
 }
+void MainWindow::actionToggleHiddenFiles(bool checked)
+{
+    if (activePane()) {
+        activePane()->setShowHiddenFiles(checked);
+        activePane()->focusView();
+    }
+}
+

@@ -452,6 +452,23 @@ void FilePane::focusView()
     m_treeView->setFocus();
 }
 
+void FilePane::setShowHiddenFiles(bool show)
+{
+    if (m_dirModel->dirLister()->showHiddenFiles() == show) {
+        return;
+    }
+    m_dirModel->dirLister()->setShowHiddenFiles(show);
+    if (m_currentUrl.isValid()) {
+        m_dirModel->dirLister()->openUrl(m_currentUrl, KCoreDirLister::Reload);
+    }
+    updateStatusBar();
+}
+
+bool FilePane::showHiddenFiles() const
+{
+    return m_dirModel->dirLister()->showHiddenFiles();
+}
+
 bool FilePane::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() == QEvent::FocusIn || event->type() == QEvent::MouseButtonPress) {
