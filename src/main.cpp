@@ -15,7 +15,7 @@ int main(int argc, char *argv[])
     KAboutData aboutData(
         QStringLiteral("knorton"),
         i18n("KNorton"),
-        QStringLiteral("0.1.3"),
+        QStringLiteral("0.2.0"),
         i18n("En klassisk dual-pane filhåndtering til KDE Plasma"),
         KAboutLicense::GPL_V3,
         i18n("(c) 2026")
