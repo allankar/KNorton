@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=KNorton
+GenericName=Dual-Pane File Manager
+GenericName[da]=Dual-pane filhåndtering
+Comment=Classic dual-pane file manager for KDE Plasma
+Comment[da]=Klassisk dual-pane filhåndtering til KDE Plasma
+Exec=knorton
+Icon=system-file-manager
+Terminal=false
+Categories=Qt;KDE;System;FileManager;
+Keywords=files;file manager;commander;norton;sftp;ssh;dual-pane;
+Keywords[da]=filer;filhåndtering;commander;norton;sftp;ssh;to-panel;
+StartupNotify=true

@@ -1,0 +1,56 @@
+#pragma once
+
+#include <QStringList>
+
+#include <KXmlGuiWindow>
+
+class QAction;
+class QLabel;
+class QLineEdit;
+class FilePane;
+class KFilePlacesModel;
+
+class MainWindow : public KXmlGuiWindow
+{
+    Q_OBJECT
+
+public:
+    explicit MainWindow(QWidget *parent = nullptr);
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private Q_SLOTS:
+    void setActivePane(FilePane *pane);
+    void switchPane();
+    void updateCommandPrompt();
+    void updateNetworkActions();
+    void executeCommand();
+
+    void actionView();
+    void actionEdit();
+    void actionCopy();
+    void actionMove();
+    void actionMkdir();
+    void actionDelete();
+    void actionConnectServer();
+    void actionDisconnectServer();
+
+private:
+    void setupActions();
+    QWidget *createCommandBar();
+    QWidget *createFunctionBar();
+    FilePane *activePane() const;
+    FilePane *inactivePane() const;
+
+    KFilePlacesModel *m_placesModel = nullptr;
+    FilePane *m_leftPane = nullptr;
+    FilePane *m_rightPane = nullptr;
+    FilePane *m_activePane = nullptr;
+
+    QAction *m_disconnectAction = nullptr;
+    QLabel *m_commandPrompt = nullptr;
+    QLineEdit *m_commandLine = nullptr;
+    QStringList m_commandHistory;
+    int m_historyIndex = -1;
+};

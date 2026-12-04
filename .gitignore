@@ -1,0 +1,6 @@
+build/
+*.rpm
+*.user
+compile_commands.json
+.kateproject.d/
+_CPack_Packages/

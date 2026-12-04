@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE gui SYSTEM "kpartgui.dtd">
+<gui name="knorton" version="1">
+    <MenuBar>
+        <Menu name="file">
+            <Action name="nc_view"/>
+            <Action name="nc_edit"/>
+            <Separator/>
+            <Action name="nc_copy"/>
+            <Action name="nc_move"/>
+            <Action name="nc_mkdir"/>
+            <Action name="nc_delete"/>
+        </Menu>
+        <Menu name="go">
+            <text>&amp;Gå til</text>
+            <Action name="switch_pane"/>
+        </Menu>
+        <Menu name="network">
+            <text>&amp;Netværk</text>
+            <Action name="connect_server"/>
+            <Action name="disconnect_server"/>
+        </Menu>
+    </MenuBar>
+
+    <ToolBar name="mainToolBar" noMerge="1">
+        <text>Hovedværktøjslinje</text>
+        <Action name="nc_view"/>
+        <Action name="nc_edit"/>
+        <Separator/>
+        <Action name="nc_copy"/>
+        <Action name="nc_move"/>
+        <Action name="nc_mkdir"/>
+        <Action name="nc_delete"/>
+        <Separator/>
+        <Action name="switch_pane"/>
+        <Separator/>
+        <Action name="connect_server"/>
+    </ToolBar>
+</gui>

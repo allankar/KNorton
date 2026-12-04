@@ -1,0 +1,36 @@
+{
+  "name": "KNorton",
+  "files": [
+    {
+      "directory": ".",
+      "filters": ["*.cpp", "*.h", "CMakeLists.txt", "*.rc", "*.qrc", "*.desktop", "*.md"],
+      "recursive": 1
+    }
+  ],
+  "build": {
+    "default_target": "Byg KNorton",
+    "clean_target": "Rens build",
+    "targets": [
+      {
+        "name": "Konfigurer CMake",
+        "build_cmd": "cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && ln -sf build/compile_commands.json compile_commands.json",
+        "run_cmd": ""
+      },
+      {
+        "name": "Byg KNorton",
+        "build_cmd": "cmake --build build -j$(nproc)",
+        "run_cmd": "./build/knorton"
+      },
+      {
+        "name": "Byg RPM-pakke",
+        "build_cmd": "cmake --build build -j$(nproc) && cd build && cpack -G RPM",
+        "run_cmd": ""
+      },
+      {
+        "name": "Rens build",
+        "build_cmd": "cmake --build build --target clean",
+        "run_cmd": ""
+      }
+    ]
+  }
+}
