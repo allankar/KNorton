@@ -113,6 +113,9 @@ private:
     ParentDirProxyModel *m_parentProxyModel = nullptr;
     QLabel *m_statusLabel = nullptr;
 
+    QWidget *m_statusBarWidget = nullptr;
+    QLabel *m_freeSpaceLabel = nullptr;
+
     QPointer<KIO::DirectorySizeJob> m_dirSizeJob;
     QPointer<KIO::FileSystemFreeSpaceJob> m_freeSpaceJob;
     QUrl m_currentUrl;

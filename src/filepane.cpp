@@ -354,10 +354,22 @@ FilePane::FilePane(KFilePlacesModel *placesModel, QWidget *parent)
 
     layout->addWidget(m_treeView, 1);
 
-    // Statuslinje med markeringsoversigt / fri diskplads
-    m_statusLabel = new QLabel(this);
-    m_statusLabel->setContentsMargins(4, 2, 4, 2);
-    layout->addWidget(m_statusLabel);
+    // Klassisk NC-statuslinje: venstre = markering/mappeindhold, højre = fri diskplads
+    m_statusBarWidget = new QWidget(this);
+    auto *statusLayout = new QHBoxLayout(m_statusBarWidget);
+    statusLayout->setContentsMargins(6, 2, 6, 2);
+    statusLayout->setSpacing(12);
+
+    m_statusLabel = new QLabel(m_statusBarWidget);
+    m_statusLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+
+    m_freeSpaceLabel = new QLabel(m_statusBarWidget);
+    m_freeSpaceLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_freeSpaceLabel->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Preferred);
+
+    statusLayout->addWidget(m_statusLabel, 1);
+    statusLayout->addWidget(m_freeSpaceLabel, 0);
+    layout->addWidget(m_statusBarWidget);
 
     // Signaler: Dobbeltklik (uafhængig af Plasma enkelt-/dobbeltklik) + indlæsning/markering
     connect(m_upButton, &QToolButton::clicked, this, &FilePane::goUp);
@@ -506,7 +518,9 @@ void FilePane::onUrlChanged(const QUrl &url)
 
     m_dirModel->dirLister()->openUrl(url);
     updateStatusBar();
+    updateFreeSpace();
     Q_EMIT urlChanged(url);
+
 }
 
 void FilePane::handleItemActivated(const QModelIndex &index)
@@ -539,6 +553,7 @@ void FilePane::onDirectoryListingCompleted()
 {
     applyPendingSelection(true);
     updateStatusBar();
+    updateFreeSpace();
 }
 
 void FilePane::onProxyRowsInserted(const QModelIndex &parent, int, int)
@@ -804,10 +819,10 @@ void FilePane::cancelFreeSpaceJob()
 
 void FilePane::updateStatusBar()
 {
+    KFormat fmt;
     const QModelIndexList selectedRows = realSelectedRows();
-    if (!selectedRows.isEmpty()) {
-        cancelFreeSpaceJob();
 
+    if (!selectedRows.isEmpty()) {
         KIO::filesize_t totalSize = 0;
         int fileCount = 0;
         int dirCount = 0;
@@ -828,7 +843,6 @@ void FilePane::updateStatusBar()
 
         const int totalCount = fileCount + dirCount;
         if (totalCount > 0) {
-            KFormat fmt;
             if (dirCount == 0) {
                 m_statusLabel->setText(i18np(
                     "1 fil valgt (%2)",
@@ -855,7 +869,52 @@ void FilePane::updateStatusBar()
         }
     }
 
-    updateFreeSpace();
+    // Intet valgt: vis samlet antal filer, mapper og filstørrelse i mappen
+    KIO::filesize_t totalFileSize = 0;
+    int fileCount = 0;
+    int dirCount = 0;
+
+    const int rows = m_parentProxyModel->rowCount();
+    for (int row = 0; row < rows; ++row) {
+        const QModelIndex idx = m_parentProxyModel->index(row, 0);
+        if (m_parentProxyModel->isParentDirIndex(idx)) {
+            continue;
+        }
+        const KFileItem item = itemForViewIndex(idx);
+        if (item.isNull()) {
+            continue;
+        }
+        if (item.isDir()) {
+            ++dirCount;
+        } else {
+            ++fileCount;
+            totalFileSize += item.size();
+        }
+    }
+
+    if (fileCount == 0 && dirCount == 0) {
+        m_statusLabel->setText(i18n("Tom mappe"));
+    } else if (dirCount == 0) {
+        m_statusLabel->setText(i18np(
+            "1 fil (%2)",
+                                     "%1 filer (%2)",
+                                     fileCount,
+                                     fmt.formatByteSize(totalFileSize)
+        ));
+    } else if (fileCount == 0) {
+        m_statusLabel->setText(i18np(
+            "1 mappe",
+            "%1 mapper",
+            dirCount
+        ));
+    } else {
+        const QString filesText = i18np("1 fil", "%1 filer", fileCount);
+        const QString dirsText = i18np("1 mappe", "%1 mapper", dirCount);
+        m_statusLabel->setText(i18n("%1, %2 (%3)",
+                                    filesText,
+                                    dirsText,
+                                    fmt.formatByteSize(totalFileSize)));
+    }
 }
 
 void FilePane::updateFreeSpace()
@@ -864,13 +923,12 @@ void FilePane::updateFreeSpace()
 
     const QUrl url = currentUrl();
     if (!url.isValid()) {
-        m_statusLabel->clear();
+        m_freeSpaceLabel->clear();
         return;
     }
 
-    // Vis aktuel sti med det samme ved mappeskift indtil svar fra KIO er klar
     if (url != m_lastFreeSpaceUrl) {
-        m_statusLabel->setText(url.toDisplayString());
+        m_freeSpaceLabel->clear();
     }
 
     m_freeSpaceJob = KIO::fileSystemFreeSpace(url);
@@ -884,25 +942,19 @@ void FilePane::updateFreeSpace()
             m_freeSpaceJob.clear();
         }
 
-        // Ignorér forældede resultater, hvis brugeren allerede har navigeret videre
         if (url != currentUrl()) {
-            return;
-        }
-
-        // Overskriv ikke aktiv filmarkering eller igangværende mappestørrelses-beregning
-        if (!realSelectedRows().isEmpty() || m_dirSizeJob) {
             return;
         }
 
         if (spaceJob->error() == 0 && spaceJob->size() > 0) {
             m_lastFreeSpaceUrl = url;
             KFormat fmt;
-            m_statusLabel->setText(i18n("%1 ledig af %2",
-                                        fmt.formatByteSize(spaceJob->availableSize()),
-                                        fmt.formatByteSize(spaceJob->size())));
+            m_freeSpaceLabel->setText(i18n("%1 ledig af %2",
+                                           fmt.formatByteSize(spaceJob->availableSize()),
+                                           fmt.formatByteSize(spaceJob->size())));
         } else {
             m_lastFreeSpaceUrl.clear();
-            m_statusLabel->setText(url.toDisplayString());
+            m_freeSpaceLabel->clear();
         }
     });
 }
@@ -911,9 +963,12 @@ void FilePane::updateVisualState()
 {
     // Brug KColorScheme til at fremhæve det aktive panels statuslinje efter Plasma-temaet
     KColorScheme scheme(QPalette::Active, m_isActive ? KColorScheme::Selection : KColorScheme::Window);
-    QPalette pal = m_statusLabel->palette();
+    QPalette pal = m_statusBarWidget->palette();
     pal.setColor(QPalette::Window, scheme.background().color());
     pal.setColor(QPalette::WindowText, scheme.foreground().color());
-    m_statusLabel->setAutoFillBackground(true);
+
+    m_statusBarWidget->setAutoFillBackground(true);
+    m_statusBarWidget->setPalette(pal);
     m_statusLabel->setPalette(pal);
+    m_freeSpaceLabel->setPalette(pal);
 }
