@@ -8,7 +8,9 @@
 A lightweight, modern dual-pane file manager in classic Norton Commander style, built from the ground up for **KDE Plasma 6** using **Qt 6** and **KDE Frameworks 6 (KF6)**.
 
 <!-- Uncomment the line below once you add a screenshot to the repository -->
-<!-- ![KNorton Screenshot](screenshot.png) -->
+| Main Dual-Pane View | SSH/SFTP & Dialogs |
+| :---: | :---: |
+| ![KNorton Dual-Pane](KNorton01.png) | ![KNorton Dialog](KNorton02.png) |
 
 ## Features
 
@@ -17,6 +19,8 @@ A lightweight, modern dual-pane file manager in classic Norton Commander style, 
 - **Built-in SSH/SFTP Connection Manager (`Ctrl+F`):** Save and manage server bookmarks persistently using `KConfig`, while delegating credentials securely to KWallet and `ssh-agent`.
 - **Remote Free Space Monitoring:** Displays available and total disk space in the active status bar for both local filesystems and remote KIO connections.
 - **Classic Keyboard-Driven Workflow:** Designed for fast two-pane navigation and file operations without lifting your hands from the keyboard.
+
+
 
 ## Keyboard Shortcuts
 
@@ -29,7 +33,7 @@ A lightweight, modern dual-pane file manager in classic Norton Commander style, 
 | `F5` | Copy | Copy selected item(s) to the opposite pane |
 | `F6` | Move | Move selected item(s) to the opposite pane |
 | `F7` | New Folder | Create a new directory in the active pane |
-| `F8` | Delete | Move selected item(s) to the trash |
+| `F8` / `Delete` | Delete | Move local home items to the trash, or prompt for permanent deletion on remote/system locations |
 | `Ctrl+F` | Connect to Server | Open the SSH/SFTP connection and bookmark manager |
 
 *(All shortcuts can be customized inside the application via **Settings → Configure Shortcuts**).*
