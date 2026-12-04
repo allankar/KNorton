@@ -87,13 +87,16 @@ protected:
 
 private Q_SLOTS:
     void onUrlChanged(const QUrl &url);
-    void onItemActivated(const QModelIndex &index);
+    void handleItemActivated(const QModelIndex &index);
+    void onDirectoryListingCompleted();
+    void onProxyRowsInserted(const QModelIndex &parent, int first, int last);
     void goUp();
     void updateStatusBar();
 
 private:
     KFileItem itemForViewIndex(const QModelIndex &viewIndex) const;
     QModelIndexList realSelectedRows() const;
+    void applyPendingSelection(bool listingFinished);
     void updateFreeSpace();
     void updateVisualState();
     void toggleCurrentSelectionAndAdvance();
@@ -112,7 +115,10 @@ private:
 
     QPointer<KIO::DirectorySizeJob> m_dirSizeJob;
     QPointer<KIO::FileSystemFreeSpaceJob> m_freeSpaceJob;
+    QUrl m_currentUrl;
+    QUrl m_pendingSelectUrl;
     QUrl m_lastFreeSpaceUrl;
     QHash<QUrl, KIO::filesize_t> m_calculatedDirSizes;
+    bool m_needsInitialFocus = false;
     bool m_isActive = false;
 };

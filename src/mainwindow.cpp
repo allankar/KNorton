@@ -15,26 +15,63 @@
 #include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QSplitter>
 #include <QVBoxLayout>
 
 #include <KActionCollection>
 #include <KFilePlacesModel>
+#include <KGuiItem>
 #include <KIO/CommandLauncherJob>
 #include <KIO/CopyJob>
 #include <KIO/DeleteJob>
+#include <KIO/Global>
 #include <KIO/JobUiDelegateFactory>
 #include <KIO/MkdirJob>
 #include <KIO/OpenUrlJob>
+#include <KJob>
 #include <KJobUiDelegate>
 #include <KJobWidgets>
 #include <KLocalizedString>
+#include <KMessageBox>
+#include <KMessageWidget>
+#include <KProtocolInfo>
 #include <KStandardAction>
+#include <KStandardGuiItem>
+
+namespace
+{
+    bool canUseTrash(const QList<QUrl> &urls)
+    {
+        if (urls.isEmpty()) {
+            return false;
+        }
+
+
+        const QString homePath = QDir::cleanPath(QDir::homePath());
+        const QString homePrefix = homePath.endsWith(QLatin1Char('/'))
+        ? homePath
+        : (homePath + QLatin1Char('/'));
+
+        for (const QUrl &url : urls) {
+            // Fjernforbindelser (sftp://, fish://, smb:// osv.) understøtter ikke lokal papirkurv
+            if (!url.isLocalFile()) {
+                return false;
+            }
+
+            // Brug kun KIO::trash for lokale filer/mapper under brugerens hjemmemappe
+            const QString cleanPath = QDir::cleanPath(url.toLocalFile());
+            if (!cleanPath.startsWith(homePrefix)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+} // namespace
 
 MainWindow::MainWindow(QWidget *parent)
-    : KXmlGuiWindow(parent)
+: KXmlGuiWindow(parent)
 {
     m_placesModel = new KFilePlacesModel(this);
 
@@ -42,6 +79,14 @@ MainWindow::MainWindow(QWidget *parent)
     auto *mainLayout = new QVBoxLayout(central);
     mainLayout->setContentsMargins(4, 4, 4, 4);
     mainLayout->setSpacing(4);
+
+    // Inline fejlbesked øverst (KDE HIG via KMessageWidget)
+    m_messageWidget = new KMessageWidget(central);
+    m_messageWidget->setCloseButtonVisible(true);
+    m_messageWidget->setWordWrap(true);
+    m_messageWidget->setMessageType(KMessageWidget::Error);
+    m_messageWidget->hide();
+    mainLayout->addWidget(m_messageWidget);
 
     // Dual-pane splitter
     auto *splitter = new QSplitter(Qt::Horizontal, central);
@@ -157,7 +202,16 @@ void MainWindow::setupActions()
     auto *delAct = ac->addAction(QStringLiteral("nc_delete"), this, &MainWindow::actionDelete);
     delAct->setText(i18n("F8 Slet"));
     delAct->setIcon(QIcon::fromTheme(QStringLiteral("edit-delete")));
-    ac->setDefaultShortcut(delAct, Qt::Key_F8);
+    ac->setDefaultShortcuts(delAct, {QKeySequence(Qt::Key_F8), QKeySequence(Qt::Key_Delete)});
+
+    auto *permDelAct = ac->addAction(QStringLiteral("nc_delete_permanent"), this, &MainWindow::actionDeletePermanent);
+    permDelAct->setText(i18n("Slet permanent"));
+    permDelAct->setIcon(QIcon::fromTheme(QStringLiteral("edit-delete-shred")));
+    ac->setDefaultShortcuts(permDelAct, {
+        QKeySequence(Qt::SHIFT | Qt::Key_Delete),
+                            QKeySequence(Qt::SHIFT | Qt::Key_F8)
+    });
+    addAction(permDelAct);
 
     auto *connectAct = ac->addAction(QStringLiteral("connect_server"), this, &MainWindow::actionConnectServer);
     connectAct->setText(i18n("Opret forbindelse til server..."));
@@ -226,6 +280,51 @@ QWidget *MainWindow::createFunctionBar()
     return bar;
 }
 
+void MainWindow::attachJobErrorHandling(KJob *job, const QString &operationTitle)
+{
+    if (!job) {
+        return;
+    }
+
+    KJobWidgets::setWindow(job, this);
+    if (KJobUiDelegate *uiDelegate = job->uiDelegate()) {
+        uiDelegate->setAutoErrorHandlingEnabled(false);
+    }
+
+    connect(job, &KJob::result, this, [this, operationTitle](KJob *finishedJob) {
+        if (!finishedJob) {
+            return;
+        }
+
+        if (finishedJob->error() == 0) {
+            if (m_messageWidget && m_messageWidget->isVisible()) {
+                m_messageWidget->animatedHide();
+            }
+            return;
+        }
+
+        if (finishedJob->error() == KIO::ERR_USER_CANCELED) {
+            return;
+        }
+
+        const QString details = finishedJob->errorString().isEmpty()
+        ? i18n("Ukendt fejl (kode %1)", finishedJob->error())
+        : finishedJob->errorString();
+        showErrorMessage(i18n("%1 fejlede: %2", operationTitle, details));
+    });
+}
+
+void MainWindow::showErrorMessage(const QString &message)
+{
+    if (!m_messageWidget) {
+        return;
+    }
+
+    m_messageWidget->setMessageType(KMessageWidget::Error);
+    m_messageWidget->setText(message);
+    m_messageWidget->animatedShow();
+}
+
 void MainWindow::setActivePane(FilePane *pane)
 {
     m_activePane = pane;
@@ -284,10 +383,10 @@ void MainWindow::executeCommand()
 
     // Håndter enkle cd-kommandoer direkte i det aktive panel
     const bool isSimpleCd = (command == QLatin1String("cd") || command.startsWith(QLatin1String("cd ")))
-        && !command.contains(QLatin1String("&&"))
-        && !command.contains(QLatin1String("||"))
-        && !command.contains(QLatin1Char(';'))
-        && !command.contains(QLatin1Char('|'));
+    && !command.contains(QLatin1String("&&"))
+    && !command.contains(QLatin1String("||"))
+    && !command.contains(QLatin1Char(';'))
+    && !command.contains(QLatin1Char('|'));
 
     if (isSimpleCd) {
         QString target = command.mid(2).trimmed();
@@ -299,18 +398,16 @@ void MainWindow::executeCommand()
 
         if (target.size() >= 2
             && ((target.front() == QLatin1Char('"') && target.back() == QLatin1Char('"'))
-                || (target.front() == QLatin1Char('\'') && target.back() == QLatin1Char('\'')))) {
+            || (target.front() == QLatin1Char('\'') && target.back() == QLatin1Char('\'')))) {
             target = target.mid(1, target.size() - 2);
-        }
+            }
 
-        const QDir baseDir(workingDir);
+            const QDir baseDir(workingDir);
         const QString resolvedPath = QDir::cleanPath(baseDir.absoluteFilePath(target));
         if (QDir(resolvedPath).exists()) {
             activePane()->setUrl(QUrl::fromLocalFile(resolvedPath));
         } else {
-            QMessageBox::warning(this,
-                                 i18n("Mappe ikke fundet"),
-                                 i18n("Mappen «%1» findes ikke.", resolvedPath));
+            showErrorMessage(i18n("Mappen «%1» findes ikke.", resolvedPath));
         }
 
         m_commandLine->clear();
@@ -368,7 +465,7 @@ void MainWindow::actionCopy()
         return;
     }
     KIO::CopyJob *job = KIO::copy(urls, inactivePane()->currentUrl());
-    KJobWidgets::setWindow(job, this);
+    attachJobErrorHandling(job, i18n("Kopiering"));
 }
 
 void MainWindow::actionMove()
@@ -378,7 +475,7 @@ void MainWindow::actionMove()
         return;
     }
     KIO::CopyJob *job = KIO::move(urls, inactivePane()->currentUrl());
-    KJobWidgets::setWindow(job, this);
+    attachJobErrorHandling(job, i18n("Flytning"));
 }
 
 void MainWindow::actionMkdir()
@@ -387,10 +484,10 @@ void MainWindow::actionMkdir()
     const QString name = QInputDialog::getText(
         this,
         i18n("Ny mappe"),
-        i18n("Opret mappen:"),
-        QLineEdit::Normal,
-        QString(),
-        &ok
+                                               i18n("Opret mappen:"),
+                                               QLineEdit::Normal,
+                                               QString(),
+                                               &ok
     );
 
     if (ok && !name.isEmpty()) {
@@ -401,7 +498,7 @@ void MainWindow::actionMkdir()
         }
         targetUrl.setPath(path + name);
         KIO::MkdirJob *job = KIO::mkdir(targetUrl);
-        KJobWidgets::setWindow(job, this);
+        attachJobErrorHandling(job, i18n("Oprettelse af mappe"));
     }
 }
 
@@ -412,17 +509,63 @@ void MainWindow::actionDelete()
         return;
     }
 
-    const auto reply = QMessageBox::question(
+    if (canUseTrash(urls)) {
+        const auto reply = KMessageBox::warningContinueCancel(
+            this,
+            i18np("Vil du flytte 1 valgt element til papirkurven?",
+                  "Vil du flytte %1 valgte elementer til papirkurven?",
+                  urls.size()),
+                                                              i18n("Flyt til papirkurv"),
+                                                              KGuiItem(i18n("Flyt til papirkurv"), QStringLiteral("user-trash"))
+        );
+
+        if (reply == KMessageBox::Continue) {
+            KIO::CopyJob *job = KIO::trash(urls);
+            attachJobErrorHandling(job, i18n("Sletning"));
+        }
+        return;
+    }
+
+    const auto reply = KMessageBox::warningContinueCancel(
         this,
-        i18n("Flyt til papirkurv"),
-        i18np("Vil du flytte 1 valgt element til papirkurven?",
-              "Vil du flytte %1 valgte elementer til papirkurven?",
-              urls.size())
+        i18np("Denne placering understøtter ikke papirkurv. Vil du slette det valgte element permanent?\n\nDenne handling kan ikke fortrydes.",
+              "Denne placering understøtter ikke papirkurv. Vil du slette de %1 valgte elementer permanent?\n\nDenne handling kan ikke fortrydes.",
+              urls.size()),
+                                                          i18n("Slet permanent"),
+                                                          KStandardGuiItem::del(),
+                                                          KStandardGuiItem::cancel(),
+                                                          QString(),
+                                                          KMessageBox::Dangerous
     );
 
-    if (reply == QMessageBox::Yes) {
-        KIO::CopyJob *job = KIO::trash(urls);
-        KJobWidgets::setWindow(job, this);
+    if (reply == KMessageBox::Continue) {
+        KIO::DeleteJob *job = KIO::del(urls);
+        attachJobErrorHandling(job, i18n("Permanent sletning"));
+    }
+}
+
+void MainWindow::actionDeletePermanent()
+{
+    const auto urls = activePane()->selectedUrls();
+    if (urls.isEmpty()) {
+        return;
+    }
+
+    const auto reply = KMessageBox::warningContinueCancel(
+        this,
+        i18np("Vil du slette 1 valgt element permanent?\n\nDenne handling kan ikke fortrydes.",
+              "Vil du slette %1 valgte elementer permanent?\n\nDenne handling kan ikke fortrydes.",
+              urls.size()),
+                                                          i18n("Slet permanent"),
+                                                          KStandardGuiItem::del(),
+                                                          KStandardGuiItem::cancel(),
+                                                          QString(),
+                                                          KMessageBox::Dangerous
+    );
+
+    if (reply == KMessageBox::Continue) {
+        KIO::DeleteJob *job = KIO::del(urls);
+        attachJobErrorHandling(job, i18n("Permanent sletning"));
     }
 }
 

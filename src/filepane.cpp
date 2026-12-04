@@ -29,7 +29,7 @@
 // --- ParentDirProxyModel ---
 
 ParentDirProxyModel::ParentDirProxyModel(QObject *parent)
-    : QAbstractProxyModel(parent)
+: QAbstractProxyModel(parent)
 {
 }
 
@@ -81,14 +81,14 @@ void ParentDirProxyModel::setSourceModel(QAbstractItemModel *newSourceModel)
                         beginMoveRows(QModelIndex(), start + rowOffset(), end + rowOffset(),
                                       QModelIndex(), row + rowOffset());
                     }
-                });
+                             });
         connect(newSourceModel, &QAbstractItemModel::rowsMoved,
                 this, [this](const QModelIndex &srcParent, int, int,
                              const QModelIndex &dstParent, int) {
                     if (!srcParent.isValid() && !dstParent.isValid()) {
                         endMoveRows();
                     }
-                });
+                             });
 
         connect(newSourceModel, &QAbstractItemModel::dataChanged,
                 this, [this](const QModelIndex &topLeft, const QModelIndex &bottomRight,
@@ -96,7 +96,7 @@ void ParentDirProxyModel::setSourceModel(QAbstractItemModel *newSourceModel)
                     if (!topLeft.parent().isValid() && !bottomRight.parent().isValid()) {
                         Q_EMIT dataChanged(mapFromSource(topLeft), mapFromSource(bottomRight), roles);
                     }
-                });
+                             });
 
         connect(newSourceModel, &QAbstractItemModel::headerDataChanged,
                 this, &ParentDirProxyModel::headerDataChanged);
@@ -138,9 +138,9 @@ bool ParentDirProxyModel::hasParentDir() const
 bool ParentDirProxyModel::isParentDirIndex(const QModelIndex &proxyIndex) const
 {
     return m_hasParentDir
-        && proxyIndex.isValid()
-        && !proxyIndex.parent().isValid()
-        && proxyIndex.row() == 0;
+    && proxyIndex.isValid()
+    && !proxyIndex.parent().isValid()
+    && proxyIndex.row() == 0;
 }
 
 int ParentDirProxyModel::rowOffset() const
@@ -298,7 +298,7 @@ void ParentDirProxyModel::onSourceLayoutChanged(const QList<QPersistentModelInde
 // --- FilePane ---
 
 FilePane::FilePane(KFilePlacesModel *placesModel, QWidget *parent)
-    : QWidget(parent)
+: QWidget(parent)
 {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(2, 2, 2, 2);
@@ -336,6 +336,7 @@ FilePane::FilePane(KFilePlacesModel *placesModel, QWidget *parent)
     m_treeView->setModel(m_parentProxyModel);
     m_treeView->setRootIsDecorated(false);
     m_treeView->setItemsExpandable(false);
+    m_treeView->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_treeView->setSortingEnabled(true);
     m_treeView->sortByColumn(KDirModel::Name, Qt::AscendingOrder);
     m_treeView->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -358,18 +359,24 @@ FilePane::FilePane(KFilePlacesModel *placesModel, QWidget *parent)
     m_statusLabel->setContentsMargins(4, 2, 4, 2);
     layout->addWidget(m_statusLabel);
 
-    // Signaler
+    // Signaler: Dobbeltklik (uafhængig af Plasma enkelt-/dobbeltklik) + indlæsning/markering
     connect(m_upButton, &QToolButton::clicked, this, &FilePane::goUp);
     connect(m_urlNavigator, &KUrlNavigator::urlChanged, this, &FilePane::onUrlChanged);
-    connect(m_treeView, &QTreeView::activated, this, &FilePane::onItemActivated);
+    connect(m_treeView, &QTreeView::doubleClicked, this, &FilePane::handleItemActivated);
     connect(m_treeView->selectionModel(), &QItemSelectionModel::selectionChanged,
             this, &FilePane::updateStatusBar);
-    connect(m_parentProxyModel, &QAbstractItemModel::modelReset, this, &FilePane::updateStatusBar);
-    connect(m_parentProxyModel, &QAbstractItemModel::rowsRemoved, this, &FilePane::updateStatusBar);
-    connect(m_dirModel->dirLister(), &KCoreDirLister::completed, this, &FilePane::updateStatusBar);
+    connect(m_parentProxyModel, &QAbstractItemModel::rowsInserted,
+            this, &FilePane::onProxyRowsInserted);
+    connect(m_parentProxyModel, &QAbstractItemModel::modelReset,
+            this, &FilePane::updateStatusBar);
+    connect(m_parentProxyModel, &QAbstractItemModel::rowsRemoved,
+            this, &FilePane::updateStatusBar);
+    connect(m_dirModel->dirLister(), &KCoreDirLister::completed,
+            this, &FilePane::onDirectoryListingCompleted);
 
     // Fang fokus- og tastatur-events så panelet bliver aktivt og understøtter NC-taster
     m_treeView->installEventFilter(this);
+    m_treeView->viewport()->installEventFilter(this);
     m_urlNavigator->installEventFilter(this);
 
     onUrlChanged(m_urlNavigator->locationUrl());
@@ -407,11 +414,11 @@ QList<QUrl> FilePane::selectedUrls() const
     if (urls.isEmpty() && m_treeView->currentIndex().isValid()
         && !m_parentProxyModel->isParentDirIndex(m_treeView->currentIndex())) {
         const KFileItem item = itemForViewIndex(m_treeView->currentIndex());
-        if (!item.isNull()) {
-            urls.append(item.url());
-        }
+    if (!item.isNull()) {
+        urls.append(item.url());
     }
-    return urls;
+        }
+        return urls;
 }
 
 void FilePane::setActive(bool active)
@@ -443,20 +450,29 @@ bool FilePane::eventFilter(QObject *watched, QEvent *event)
         auto *keyEvent = static_cast<QKeyEvent *>(event);
         const Qt::KeyboardModifiers nonKeypadMods = keyEvent->modifiers() & ~Qt::KeypadModifier;
 
-        if (keyEvent->key() == Qt::Key_Backspace && nonKeypadMods == Qt::NoModifier) {
-            goUp();
-            return true;
+        if ((keyEvent->key() == Qt::Key_Return || keyEvent->key() == Qt::Key_Enter)
+            && nonKeypadMods == Qt::NoModifier) {
+            const QModelIndex currentIdx = m_treeView->currentIndex();
+        if (currentIdx.isValid()) {
+            handleItemActivated(currentIdx);
         }
+        return true;
+            }
 
-        if (keyEvent->key() == Qt::Key_Insert && nonKeypadMods == Qt::NoModifier) {
-            toggleCurrentSelectionAndAdvance();
-            return true;
-        }
+            if (keyEvent->key() == Qt::Key_Backspace && nonKeypadMods == Qt::NoModifier) {
+                goUp();
+                return true;
+            }
 
-        if (keyEvent->key() == Qt::Key_Space && keyEvent->modifiers() == Qt::NoModifier) {
-            handleSpaceKey();
-            return true;
-        }
+            if (keyEvent->key() == Qt::Key_Insert && nonKeypadMods == Qt::NoModifier) {
+                toggleCurrentSelectionAndAdvance();
+                return true;
+            }
+
+            if (keyEvent->key() == Qt::Key_Space && keyEvent->modifiers() == Qt::NoModifier) {
+                handleSpaceKey();
+                return true;
+            }
     }
 
     return QWidget::eventFilter(watched, event);
@@ -464,6 +480,19 @@ bool FilePane::eventFilter(QObject *watched, QEvent *event)
 
 void FilePane::onUrlChanged(const QUrl &url)
 {
+    // Hvis brugeren navigerer op via KUrlNavigator (fx sti-brødkrummer), husk den forrige mappe
+    if (!m_pendingSelectUrl.isValid() && m_currentUrl.isValid()) {
+        const QUrl parentOfPrevious = KIO::upUrl(m_currentUrl);
+        if (parentOfPrevious.isValid()
+            && parentOfPrevious.adjusted(QUrl::StripTrailingSlash)
+            == url.adjusted(QUrl::StripTrailingSlash)) {
+            m_pendingSelectUrl = m_currentUrl;
+            }
+    }
+
+    m_currentUrl = url;
+    m_needsInitialFocus = true;
+
     cancelDirectorySizeJob();
     cancelFreeSpaceJob();
     m_lastFreeSpaceUrl.clear();
@@ -480,8 +509,12 @@ void FilePane::onUrlChanged(const QUrl &url)
     Q_EMIT urlChanged(url);
 }
 
-void FilePane::onItemActivated(const QModelIndex &index)
+void FilePane::handleItemActivated(const QModelIndex &index)
 {
+    if (!index.isValid()) {
+        return;
+    }
+
     if (m_parentProxyModel->isParentDirIndex(index)) {
         goUp();
         return;
@@ -493,6 +526,7 @@ void FilePane::onItemActivated(const QModelIndex &index)
     }
 
     if (item.isDir()) {
+        m_pendingSelectUrl.clear();
         m_urlNavigator->setLocationUrl(item.url());
     } else {
         auto *job = new KIO::OpenUrlJob(item.url(), this);
@@ -501,15 +535,106 @@ void FilePane::onItemActivated(const QModelIndex &index)
     }
 }
 
+void FilePane::onDirectoryListingCompleted()
+{
+    applyPendingSelection(true);
+    updateStatusBar();
+}
+
+void FilePane::onProxyRowsInserted(const QModelIndex &parent, int, int)
+{
+    if (!parent.isValid() && m_pendingSelectUrl.isValid()) {
+        applyPendingSelection(false);
+    }
+}
+
 void FilePane::goUp()
 {
     const QUrl current = currentUrl();
     const QUrl parentUrl = KIO::upUrl(current);
     if (parentUrl.isValid() && parentUrl != current) {
+        m_pendingSelectUrl = current;
         m_urlNavigator->setLocationUrl(parentUrl);
     }
     Q_EMIT activated(this);
     focusView();
+}
+
+void FilePane::applyPendingSelection(bool listingFinished)
+{
+    if (!m_needsInitialFocus && !m_pendingSelectUrl.isValid()) {
+        return;
+    }
+
+    if (m_parentProxyModel->rowCount() == 0) {
+        if (listingFinished) {
+            m_pendingSelectUrl.clear();
+            m_needsInitialFocus = false;
+        }
+        return;
+    }
+
+    QItemSelectionModel *selModel = m_treeView->selectionModel();
+
+    if (m_pendingSelectUrl.isValid()) {
+        const QUrl targetNormalized = m_pendingSelectUrl.adjusted(QUrl::StripTrailingSlash);
+        QModelIndex foundViewIdx;
+
+        // Hurtigt opslag via KDirModel::indexForUrl
+        const QModelIndex dirIdx = m_dirModel->indexForUrl(m_pendingSelectUrl);
+        if (dirIdx.isValid()) {
+            const QModelIndex sortIdx = m_sortProxyModel->mapFromSource(dirIdx);
+            if (sortIdx.isValid()) {
+                foundViewIdx = m_parentProxyModel->mapFromSource(sortIdx);
+            }
+        }
+
+        // Fallback til normaliseret URL-sammenligning (håndterer evt. trailing slash-forskelle)
+        if (!foundViewIdx.isValid()) {
+            const int count = m_parentProxyModel->rowCount();
+            for (int row = 0; row < count; ++row) {
+                const QModelIndex viewIdx = m_parentProxyModel->index(row, KDirModel::Name);
+                const KFileItem item = itemForViewIndex(viewIdx);
+                if (!item.isNull()
+                    && item.url().adjusted(QUrl::StripTrailingSlash) == targetNormalized) {
+                    foundViewIdx = viewIdx;
+                break;
+                    }
+            }
+        }
+
+        if (foundViewIdx.isValid()) {
+            selModel->setCurrentIndex(
+                foundViewIdx,
+                QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows
+            );
+            m_treeView->scrollTo(foundViewIdx, QAbstractItemView::PositionAtCenter);
+            m_pendingSelectUrl.clear();
+            m_needsInitialFocus = false;
+            return;
+        }
+
+        if (!listingFinished) {
+            return;
+        }
+
+        m_pendingSelectUrl.clear();
+    }
+
+    if (m_needsInitialFocus && listingFinished) {
+        // Sæt række 0 som aktiv og markeret, hvis brugeren ikke allerede har valgt noget
+        if (!m_treeView->currentIndex().isValid() || selModel->selectedRows().isEmpty()) {
+            const QModelIndex firstIdx = m_parentProxyModel->index(0, KDirModel::Name);
+            if (firstIdx.isValid()) {
+                selModel->setCurrentIndex(
+                    firstIdx,
+                    QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows
+                );
+                m_treeView->scrollTo(firstIdx, QAbstractItemView::EnsureVisible);
+            }
+        }
+        m_needsInitialFocus = false;
+    }
 }
 
 KFileItem FilePane::itemForViewIndex(const QModelIndex &viewIndex) const
@@ -643,11 +768,11 @@ void FilePane::calculateDirectorySize(const KFileItem &item)
 
             m_statusLabel->setText(i18np(
                 "1 element valgt (%2) — %3: %4",
-                "%1 elementer valgt (%2) — %3: %4",
-                selectedRows.size(),
-                fmt.formatByteSize(totalSelectedSize),
-                dirName,
-                fmt.formatByteSize(dirSize)
+                                         "%1 elementer valgt (%2) — %3: %4",
+                                         selectedRows.size(),
+                                         fmt.formatByteSize(totalSelectedSize),
+                                         dirName,
+                                         fmt.formatByteSize(dirSize)
             ));
         } else {
             const QString filesText = i18np("1 fil", "%1 filer", sizeJob->totalFiles());
@@ -707,23 +832,23 @@ void FilePane::updateStatusBar()
             if (dirCount == 0) {
                 m_statusLabel->setText(i18np(
                     "1 fil valgt (%2)",
-                    "%1 filer valgt (%2)",
-                    fileCount,
-                    fmt.formatByteSize(totalSize)
+                                             "%1 filer valgt (%2)",
+                                             fileCount,
+                                             fmt.formatByteSize(totalSize)
                 ));
             } else if (fileCount == 0) {
                 m_statusLabel->setText(i18np(
                     "1 mappe valgt (%2)",
-                    "%1 mapper valgt (%2)",
-                    dirCount,
-                    fmt.formatByteSize(totalSize)
+                                             "%1 mapper valgt (%2)",
+                                             dirCount,
+                                             fmt.formatByteSize(totalSize)
                 ));
             } else {
                 m_statusLabel->setText(i18np(
                     "1 element valgt (%2)",
-                    "%1 elementer valgt (%2)",
-                    totalCount,
-                    fmt.formatByteSize(totalSize)
+                                             "%1 elementer valgt (%2)",
+                                             totalCount,
+                                             fmt.formatByteSize(totalSize)
                 ));
             }
             return;

@@ -9,6 +9,8 @@ class QLabel;
 class QLineEdit;
 class FilePane;
 class KFilePlacesModel;
+class KJob;
+class KMessageWidget;
 
 class MainWindow : public KXmlGuiWindow
 {
@@ -33,6 +35,7 @@ private Q_SLOTS:
     void actionMove();
     void actionMkdir();
     void actionDelete();
+    void actionDeletePermanent();
     void actionConnectServer();
     void actionDisconnectServer();
 
@@ -40,10 +43,13 @@ private:
     void setupActions();
     QWidget *createCommandBar();
     QWidget *createFunctionBar();
+    void attachJobErrorHandling(KJob *job, const QString &operationTitle);
+    void showErrorMessage(const QString &message);
     FilePane *activePane() const;
     FilePane *inactivePane() const;
 
     KFilePlacesModel *m_placesModel = nullptr;
+    KMessageWidget *m_messageWidget = nullptr;
     FilePane *m_leftPane = nullptr;
     FilePane *m_rightPane = nullptr;
     FilePane *m_activePane = nullptr;
